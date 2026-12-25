@@ -27,8 +27,18 @@ SECTIONS: list[tuple[str, list[str]]] = [
 def read_text(path: Path) -> str:
     raw = path.read_bytes()
     if raw.startswith(b"\xff\xfe"):
-        return raw.decode("utf-16", errors="replace")
+        return raw.decode("utf-16-le", errors="replace")
+    if raw.startswith(b"\xfe\xff"):
+        return raw.decode("utf-16-be", errors="replace")
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw.decode("utf-8-sig", errors="replace")
     return raw.decode("utf-8", errors="replace")
+
+
+def ensure_utf8_file(path: Path) -> None:
+    """Regrava arquivo em UTF-8 sem BOM (corrige UTF-16 do PowerShell)."""
+    text = read_text(path)
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def collect_files() -> list[Path]:
@@ -73,6 +83,7 @@ def main() -> None:
     for p in collect_files():
         if p.name == "evidencias-consolidadas.txt":
             continue
+        ensure_utf8_file(p)
         dest = ARCH / p.name
         if dest.exists():
             dest.unlink()
