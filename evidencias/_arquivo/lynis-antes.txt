@@ -1,0 +1,3 @@
+
+[1;31mError[0m: [1;37mThis command needs a test ID (e.g. CORE-1000) to search for. This command is used after a scan (lynis audit system). Run 'lynis show tests' to see all available tests.[0m
+

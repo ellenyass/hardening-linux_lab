@@ -1,0 +1,265 @@
+# Evidencias consolidadas - Pratica Hardening Linux
+
+========================================================================
+ETAPA 1 - Inventario
+========================================================================
+
+--- etapa1-inventario.txt ---
+=== ss -tulpn ===
+Netid State  Recv-Q Send-Q    Local Address:Port Peer Address:PortProcess                                    
+udp   UNCONN 0      0         127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=586,fd=13)) 
+udp   UNCONN 0      0      10.0.2.15%enp0s3:68        0.0.0.0:*    users:(("systemd-network",pid=1826,fd=18))
+tcp   LISTEN 0      128             0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=843,fd=3))             
+tcp   LISTEN 0      4096      127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=586,fd=14)) 
+tcp   LISTEN 0      128                [::]:22           [::]:*    users:(("sshd",pid=843,fd=4))             
+
+=== Processos nas portas (ss + ps) ===
+Netid State  Recv-Q Send-Q    Local Address:Port Peer Address:PortProcess                                    
+udp   UNCONN 0      0         127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=586,fd=13)) 
+udp   UNCONN 0      0      10.0.2.15%enp0s3:68        0.0.0.0:*    users:(("systemd-network",pid=1826,fd=18))
+tcp   LISTEN 0      128             0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=843,fd=3))             
+tcp   LISTEN 0      4096      127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=586,fd=14)) 
+tcp   LISTEN 0      128                [::]:22           [::]:*    users:(("sshd",pid=843,fd=4))             
+
+=== Pacotes grandes/desnecessários candidatos ===
+libopeniscsiusr
+libunistring2:amd64
+lynis
+telnet
+
+=== snap list ===
+Name    Version         Rev    Tracking       Publisher    Notes
+core22  20260909        2987   latest/stable  canonical**  base
+lxd     5.0.10-24fe763  40911  5.0/stable/…   canonical**  -
+snapd   2.77.1          28254  latest/stable  canonical**  snapd
+
+=== Contagem pacotes ===
+594
+
+--- etapa1-remocao-telnet.txt ---
+Desired=Unknown/Install/Remove/Purge/Hold
+| Status=Not/Inst/Conf-files/Unpacked/halF-conf/Half-inst/trig-aWait/Trig-pend
+|/ Err?=(none)/Reinst-required (Status,Err: uppercase=bad)
+||/ Name           Version       Architecture Description
++++-==============-=============-============-=================================
+rc  telnet         0.17-44build1 amd64        basic telnet client
+
+========================================================================
+ETAPA 2 - SSH
+========================================================================
+
+--- etapa2-sshd_config.txt ---
+PermitRootLogin no
+MaxAuthTries 3
+PasswordAuthentication no
+# PasswordAuthentication.  Depending on your PAM configuration,
+# the setting of "PermitRootLogin without-password".
+# PAM authentication, then enable this but set PasswordAuthentication
+AllowUsers adminsec vagrant
+
+--- etapa2-ssh-key-test.txt ---
+SSH_KEY_OK
+
+--- etapa2-ssh-login-admin.txt ---
+adminsec
+
+--- etapa2-sshd-t.txt ---
+
+
+========================================================================
+ETAPA 3 - UFW
+========================================================================
+
+--- etapa3-ufw.txt ---
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    Anywhere                   # SSH
+22/tcp (v6)                ALLOW IN    Anywhere (v6)              # SSH
+
+========================================================================
+ETAPA 4 - Fail2ban
+========================================================================
+
+--- etapa4-fail2ban-status.txt ---
+Status
+|- Number of jail:	1
+`- Jail list:	sshd
+
+--- etapa4-fail2ban-sshd.txt ---
+Status for the jail: sshd
+|- Filter
+|  |- Currently failed:	0
+|  |- Total failed:	0
+|  `- File list:	/var/log/auth.log
+`- Actions
+   |- Currently banned:	0
+   |- Total banned:	0
+   `- Banned IP list:
+
+========================================================================
+ETAPA 5 - unattended-upgrades
+========================================================================
+
+--- etapa5-enabled.txt ---
+enabled
+
+--- etapa5-config.txt ---
+-rw-r--r-- 1 root root   80 Feb 19  2021 /etc/apt/apt.conf.d/20auto-upgrades
+-rw-r--r-- 1 root root 6155 Jan 14  2022 /etc/apt/apt.conf.d/50unattended-upgrades
+---
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+
+--- etapa5-logs.txt ---
+total 8
+drwxr-x--- 2 root adm    4096 Dec 23 00:05 .
+drwxrwxr-x 8 root syslog 4096 Dec 23 00:09 ..
+-rw-r--r-- 1 root root      0 Dec 23 00:05 unattended-upgrades-shutdown.log
+
+========================================================================
+ETAPA 6 - Menor privilegio
+========================================================================
+
+--- etapa6-privilegio.txt ---
+uid=1002(adminsec) gid=1002(adminsec) groups=1002(adminsec),27(sudo)
+ls: cannot open directory '/srv/dados_confidenciais': Permission denied
+total 12
+drwx------ 2 appuser appuser 4096 Dec 23 00:10 .
+drwxr-xr-x 3 root    root    4096 Dec 23 00:10 ..
+-rw------- 1 appuser appuser   18 Dec 23 00:10 leitura.txt
+
+========================================================================
+ETAPA 7 - Lynis
+========================================================================
+
+--- lynis-scores-antes.txt ---
+2026-12-23 00:08:50 Hardening: assigned maximum number of hardening points for this item (1). Currently having 201 points (out of 335)
+2026-12-23 00:08:50 Result: key net.ipv6.conf.all.send_redirects does not exist on this machine
+2026-12-23 00:08:50 Result: sysctl key net.ipv6.conf.default.accept_redirects has a different value than expected in scan profile. Expected=0, Real=1
+2026-12-23 00:08:50 Hardening: assigned partial number of hardening points (0 of 1). Currently having 201 points (out of 336)
+2026-12-23 00:08:50 Result: sysctl key net.ipv6.conf.default.accept_source_route contains equal expected and current value (0)
+2026-12-23 00:08:50 Hardening: assigned maximum number of hardening points for this item (1). Currently having 202 points (out of 337)
+2026-12-23 00:08:50 Result: key security.bsd.hardlink_check_gid does not exist on this machine
+2026-12-23 00:08:50 Result: key security.bsd.hardlink_check_uid does not exist on this machine
+2026-12-23 00:08:50 Result: key security.bsd.see_other_gids does not exist on this machine
+2026-12-23 00:08:50 Result: key security.bsd.see_other_uids does not exist on this machine
+2026-12-23 00:08:50 Result: key security.bsd.stack_guard_page does not exist on this machine
+2026-12-23 00:08:50 Result: key security.bsd.unprivileged_proc_debug does not exist on this machine
+2026-12-23 00:08:50 Result: key security.bsd.unprivileged_read_msgbuf does not exist on this machine
+2026-12-23 00:08:50 Result: found 17 keys that can use tuning, according scan profile
+2026-12-23 00:08:50 Suggestion: One or more sysctl values differ from the scan profile and could be tweaked [test:KRNL-6000] [details:] [solution:Change sysctl value or disable test (skip-test=KRNL-6000:<sysctl-key>)]
+2026-12-23 00:08:50 Security check: file is normal
+2026-12-23 00:08:50 Checking permissions of /usr/share/lynis/include/tests_hardening
+2026-12-23 00:08:50 File permissions are OK
+2026-12-23 00:08:50 ====
+2026-12-23 00:08:50 Action: Performing tests from category: Hardening
+2026-12-23 00:08:50 ====
+2026-12-23 00:08:50 Performing test ID HRDN-7220 (Check if one or more compilers are installed)
+2026-12-23 00:08:50 Test: Check if one or more compilers can be found on the system
+2026-12-23 00:08:50 Result: found installed compiler. See top of logfile which compilers have been found or use /usr/bin/grep to filter on 'compiler'
+2026-12-23 00:08:50 Hardening: assigned partial number of hardening points (1 of 3). Currently having 203 points (out of 340)
+2026-12-23 00:08:50 ====
+2026-12-23 00:08:50 Performing test ID HRDN-7222 (Check compiler permissions)
+2026-12-23 00:08:50 Test: Check if one or more compilers can be found on the system
+2026-12-23 00:08:50 Test: Check file permissions for /usr/bin/as
+2026-12-23 00:08:50 Action: checking symlink for file /usr/bin/as
+2026-12-23 00:08:50 Note: Using real readlink binary to determine symlink on /usr/bin/as
+2026-12-23 00:08:50 Result: readlink shows /usr/bin/x86_64-linux-gnu-as as output
+2026-12-23 00:08:50 Result: symlink found, pointing to file /usr/bin/x86_64-linux-gnu-as
+2026-12-23 00:08:51 Binary: found /usr/bin/x86_64-linux-gnu-as (world executable)
+2026-12-23 00:08:51 Hardening: assigned partial number of hardening points (2 of 3). Currently having 205 points (out of 343)
+2026-12-23 00:08:51 Result: at least one compiler could be better hardened by restricting executable access to root or group only
+2026-12-23 00:08:51 Suggestion: Harden compilers like restricting access to root user only [test:HRDN-7222] [details:-] [solution:-]
+2026-12-23 00:08:51 ====
+2026-12-23 00:08:51 Performing test ID HRDN-7230 (Check for malware scanner)
+2026-12-23 00:08:51 Test: Check if a malware scanner is installed
+2026-12-23 00:08:51 Result: no malware scanner found
+2026-12-23 00:08:51 Suggestion: Harden the system by installing at least one malware scanner, to perform periodic file system scans [test:HRDN-7230] [details:-] [solution:Install a tool like rkhunter, chkrootkit, OSSEC]
+2026-12-23 00:08:51 Hardening: assigned partial number of hardening points (1 of 3). Currently having 206 points (out of 346)
+2026-12-23 00:08:51 Result: no malware scanner found
+2026-12-23 00:08:51 ====
+2026-12-23 00:08:51 Performing test ID HRDN-7231 (Check for registered non-native binary formats)
+2026-12-23 00:08:51 Test: Check for registered non-native binary formats
+2026-12-23 00:08:51 Result: found 1 non-native binary formats registered: python3.10 
+2026-12-23 00:08:51 ====
+2026-12-23 00:08:51 Action: Performing tests from category: Custom tests
+2026-12-23 00:08:51 Test: Checking for tests_custom file
+2026-12-23 00:08:51 ====
+2026-12-23 00:08:51 Action: Performing plugin tests
+2026-12-23 00:08:51 Result: Found 1 plugins of which 1 are enabled
+2026-12-23 00:08:51 Result: Plugins phase 2 finished
+2026-12-23 00:08:51 Checking permissions of /usr/share/lynis/include/report
+2026-12-23 00:08:51 File permissions are OK
+2026-12-23 00:08:51 Hardening index : [59] [###########         ]
+2026-12-23 00:08:51 Hardening strength: System has been hardened, but could use additional hardening
+2026-12-23 00:08:51 Checking permissions of /usr/share/lynis/include/tool_tips
+2026-12-23 00:08:51 File permissions are OK
+2026-12-23 00:08:51 Tool tips: enabled
+2026-12-23 00:08:51 ================================================================================
+2026-12-23 00:08:51 Tests performed:     254
+2026-12-23 00:08:51 Total tests:         450
+2026-12-23 00:08:51 Active plugins:      1
+2026-12-23 00:08:51 Total plugins:       1
+2026-12-23 00:08:51 ================================================================================
+2026-12-23 00:08:51 Lynis 3.0.7
+2026-12-23 00:08:51 2007-2021, CISOfy - https://cisofy.com/lynis/
+2026-12-23 00:08:51 Enterprise support available (compliance, plugins, interface and tools)
+2026-12-23 00:08:51 Program ended successfully
+2026-12-23 00:08:51 ================================================================================
+2026-12-23 00:08:51 PID file removed (/var/run/lynis.pid)
+2026-12-23 00:08:51 Temporary files:  /tmp/lynis.XfvVtcjAHB /tmp/lynis.jAfNUfbQSy /tmp/lynis.oeRsGKNOxi /tmp/lynis.5BMpG2kJ4v
+2026-12-23 00:08:51 Action: removing temporary file /tmp/lynis.XfvVtcjAHB
+2026-12-23 00:08:51 Info: temporary file /tmp/lynis.jAfNUfbQSy was already removed
+2026-12-23 00:08:51 Info: temporary file /tmp/lynis.oeRsGKNOxi was already removed
+2026-12-23 00:08:51 Action: removing temporary file /tmp/lynis.5BMpG2kJ4v
+2026-12-23 00:08:51 Lynis ended successfully.
+
+--- lynis-depois-resumo.txt ---
+2026-12-23 00:12:27 Action: removing temporary file /tmp/lynis.PhFfJ2Q6EZ
+2026-12-23 00:12:27 Info: temporary file /tmp/lynis.v6Q2OPdgdW was already removed
+2026-12-23 00:12:27 Info: temporary file /tmp/lynis.3lzVghyrkx was already removed
+2026-12-23 00:12:28 Action: removing temporary file /tmp/lynis.BcdOMD42iK
+2026-12-23 00:12:28 Lynis ended successfully.
+
+--- indice Lynis depois (extraido do log) ---
+Hardening index : [63]
+
+========================================================================
+Log de execucao (script) - trecho
+========================================================================
+
+========== ETAPA 0 - Lynis auditoria inicial (antes do hardening) ==========
+Selecting previously unselected package lynis.
+(Reading database ... 
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 64316 files and directories currently installed.)
+Preparing to unpack .../archives/lynis_3.0.7-1_all.deb ...
+Unpacking lynis (3.0.7-1) ...
+Selecting previously unselected package menu.
+Preparing to unpack .../menu_2.1.47ubuntu4_amd64.deb ...
+Unpacking menu (2.1.47ubuntu4) ...
+... (135 linhas omitidas; ver arquivo original em _arquivo/ se existir)

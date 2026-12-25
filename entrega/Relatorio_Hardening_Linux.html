@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<title>Relatório Hardening Linux</title>
+<style>
+body { font-family: Segoe UI, Arial, sans-serif; margin: 2cm; line-height: 1.45; color: #111; }
+h1 { font-size: 1.4rem; border-bottom: 2px solid #333; padding-bottom: 0.3rem; }
+h2 { font-size: 1.1rem; margin-top: 1.5rem; color: #222; }
+pre { background: #f5f5f5; border: 1px solid #ccc; border-radius: 4px; padding: 0.75rem; font-size: 0.82rem; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
+.cap { font-weight: 600; margin: 1rem 0 0.25rem; font-size: 0.9rem; color: #333; }
+.evid-grid { display: grid; gap: 0.5rem; }
+@media print { body { margin: 1.2cm; } pre { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<h1>Atividade Prática: Hardening e Auditoria de Servidores Linux</h1>
+<p><strong>Aluno:</strong> [PREENCHER: Nome completo do aluno]<br/>
+<strong>Distribuição:</strong> Ubuntu Server 22.04.5 LTS (jammy)</p>
+
+<h2>1. Ambiente</h2>
+<p>VM <em>Servidor-Hardening</em> (Vagrant, box <code>ubuntu/jammy64</code>), hostname <code>servidor-hardening</code>, 2 vCPUs, 2 GB RAM, rede privada <code>192.168.56.10</code>, SSH <code>127.0.0.1:2222</code>.</p>
+
+<h2>2. Inventário inicial</h2>
+<p>Serviços em escuta: SSH (22), DNS local (<code>127.0.0.53:53</code>), DHCP cliente. Processos: <code>sshd</code>, <code>systemd-resolved</code>, <code>systemd-networkd</code>.</p>
+<p class="cap">Portas e serviços</p>
+<pre>$ ss -tulpn
+Netid State  Recv-Q Send-Q    Local Address:Port Peer Address:PortProcess                                    
+udp   UNCONN 0      0         127.0.0.53%lo:53        0.0.0.0:*    users:((&quot;systemd-resolve&quot;,pid=586,fd=13)) 
+udp   UNCONN 0      0      10.0.2.15%enp0s3:68        0.0.0.0:*    users:((&quot;systemd-network&quot;,pid=1826,fd=18))
+tcp   LISTEN 0      128             0.0.0.0:22        0.0.0.0:*    users:((&quot;sshd&quot;,pid=843,fd=3))             
+tcp   LISTEN 0      4096      127.0.0.53%lo:53        0.0.0.0:*    users:((&quot;systemd-resolve&quot;,pid=586,fd=14)) 
+tcp   LISTEN 0      128                [::]:22           [::]:*    users:((&quot;sshd&quot;,pid=843,fd=4))             
+
+Pacotes instalados (dpkg): 594
+Removido: telnet (cliente legado/inseguro)</pre>
+<p class="cap">Remoção de pacote desnecessário</p>
+<pre>$ sudo apt remove -y telnet
+
+rc  telnet         0.17-44build1 amd64        basic telnet client</pre>
+<p>Instalações <strong>mínimas</strong> reduzem serviços, portas abertas e patches — menor superfície de ataque.</p>
+
+<h2>3. Implementações</h2>
+<ul>
+<li><strong>SSH:</strong> usuário <code>adminsec</code> (sudo), chave Ed25519, sem root/senha por SSH, <code>MaxAuthTries 3</code>, <code>AllowUsers adminsec vagrant</code>.</li>
+<li><strong>UFW:</strong> entrada negada por padrão; liberada apenas porta 22/tcp.</li>
+<li><strong>Fail2ban:</strong> jail <code>sshd</code> — 3 falhas em 5 min, bloqueio 10 min.</li>
+<li><strong>unattended-upgrades:</strong> atualizações de segurança automáticas habilitadas.</li>
+<li><strong>Menor privilégio:</strong> <code>/srv/dados_confidenciais</code> com dono <code>appuser</code> e permissão 700.</li>
+</ul>
+
+<div class="evid-grid">
+<p class="cap">SSH — parâmetros em <code>sshd_config</code></p>
+<pre>PermitRootLogin no
+MaxAuthTries 3
+PasswordAuthentication no
+AllowUsers adminsec vagrant</pre>
+
+<p class="cap">SSH — autenticação por chave (<code>whoami</code>)</p>
+<pre>$ ssh -i adminsec_ed25519 adminsec@localhost whoami
+adminsec</pre>
+
+<p class="cap">UFW</p>
+<pre>Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    Anywhere                   # SSH
+22/tcp (v6)                ALLOW IN    Anywhere (v6)              # SSH
+========================================================================
+ETAPA 4 - Fail2ban
+========================================================================</pre>
+
+<p class="cap">Fail2ban (jail sshd)</p>
+<pre>
+Status for the jail: sshd
+|- Filter
+|  |- Currently failed:	0
+|  |- Total failed:	0
+|  `- File list:	/var/log/auth.log
+`- Actions
+   |- Currently banned:	0
+   |- Total banned:	0</pre>
+
+<p class="cap">Atualizações automáticas</p>
+<pre>enabled
+
+/etc/apt/apt.conf.d/20auto-upgrades:
+APT::Periodic::Update-Package-Lists &quot;1&quot;;
+APT::Periodic::Unattended-Upgrade &quot;1&quot;;</pre>
+
+<p class="cap">Diretório restrito</p>
+<pre>$ id adminsec
+uid=1002(adminsec) ... groups=.../sudo)
+
+$ sudo -u adminsec ls /srv/dados_confidenciais
+Permission denied
+
+$ sudo -u appuser ls -la /srv/dados_confidenciais
+drwx------ ... appuser ...
+-rw------- ... leitura.txt</pre>
+</div>
+
+<h2>4. Auditoria Lynis</h2>
+<pre>2026-12-23 00:08:51 Hardening index : [59] [###########         ]
+
+Após hardening: Hardening index : [63]</pre>
+<p><strong>Recomendações analisadas (3):</strong></p>
+<ol>
+<li><strong>Fail2ban (DEB-0880)</strong> — mitigar força bruta no SSH; <em>implementada</em>.</li>
+<li><strong>Endurecer SSH</strong> (MaxSessions, LogLevel, forwarding) — <em>parcial</em> (chaves e <code>MaxAuthTries</code> aplicados).</li>
+<li><strong>Scanner de integridade (HRDN-7230)</strong> — <em>não implementada</em> (fora do escopo mínimo).</li>
+</ol>
+
+<h2>5. Pesquisa complementar</h2>
+<ol>
+<li><strong>UFW / IPTables / Nftables:</strong> UFW é front-end amigável; iptables e nftables configuram o netfilter (nftables é o subsistema moderno).</li>
+<li><strong>Chaves SSH:</strong> não expõem senha na rede; permitem revogar acesso por chave e resistem melhor a ataques automatizados.</li>
+<li><strong>Fail2ban + firewall:</strong> UFW define o que entra; Fail2ban bloqueia IPs abusivos com base nos logs.</li>
+<li><strong>Atualizações automáticas:</strong> reduzem o tempo em que o sistema fica vulnerável a CVEs já corrigidos.</li>
+<li><strong>Menor privilégio:</strong> cada conta/processo só com as permissões necessárias.</li>
+<li><strong>Lynis:</strong> auditoria com índice de hardening e lista priorizada de melhorias.</li>
+<li><strong>PAM:</strong> módulos como <code>pam_pwquality</code>, <code>pam_faillock</code> e <code>pam_unix</code> reforçam política de senhas e bloqueio.</li>
+</ol>
+
+<h2>6. Conclusão</h2>
+<p>Foram aplicados inventário e redução de pacotes, SSH restrito a chaves, UFW, Fail2ban, patching automático e controle de permissões em diretório sensível. O Lynis evoluiu de índice 59 para 63. A principal dificuldade foi o tempo de boot da VM no VirtualBox; o acesso SSH por chave foi validado no próprio servidor.</p>
+</body>
+</html>

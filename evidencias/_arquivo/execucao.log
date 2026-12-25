@@ -1,0 +1,123 @@
+
+========== ETAPA 0 - Lynis auditoria inicial (antes do hardening) ==========
+Selecting previously unselected package lynis.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 64316 files and directories currently installed.)
+Preparing to unpack .../archives/lynis_3.0.7-1_all.deb ...
+Unpacking lynis (3.0.7-1) ...
+Selecting previously unselected package menu.
+Preparing to unpack .../menu_2.1.47ubuntu4_amd64.deb ...
+Unpacking menu (2.1.47ubuntu4) ...
+Setting up lynis (3.0.7-1) ...
+Created symlink /etc/systemd/system/timers.target.wants/lynis.timer → /lib/systemd/system/lynis.timer.
+lynis.service is a disabled or a static unit not running, not starting it.
+Setting up menu (2.1.47ubuntu4) ...
+Processing triggers for install-info (6.8-4build1) ...
+Processing triggers for man-db (2.10.2-1) ...
+Processing triggers for menu (2.1.47ubuntu4) ...
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+
+  [30;43m[WARNING][0m: Test DEB-0001 had a long execution: 23.673866 seconds[0m
+
+
+  [30;43m[WARNING][0m: Test CRYP-7902 had a long execution: 12.889054 seconds[0m
+
+
+[1;31mError[0m: [1;37mThis command needs a test ID (e.g. CORE-1000) to search for. This command is used after a scan (lynis audit system). Run 'lynis show tests' to see all available tests.[0m
+
+
+========== ETAPA 1 - Inventário ==========
+=== ss -tulpn ===
+Netid State  Recv-Q Send-Q    Local Address:Port Peer Address:PortProcess                                    
+udp   UNCONN 0      0         127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=586,fd=13)) 
+udp   UNCONN 0      0      10.0.2.15%enp0s3:68        0.0.0.0:*    users:(("systemd-network",pid=1826,fd=18))
+tcp   LISTEN 0      128             0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=843,fd=3))             
+tcp   LISTEN 0      4096      127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=586,fd=14)) 
+tcp   LISTEN 0      128                [::]:22           [::]:*    users:(("sshd",pid=843,fd=4))             
+
+=== Processos nas portas (ss + ps) ===
+Netid State  Recv-Q Send-Q    Local Address:Port Peer Address:PortProcess                                    
+udp   UNCONN 0      0         127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=586,fd=13)) 
+udp   UNCONN 0      0      10.0.2.15%enp0s3:68        0.0.0.0:*    users:(("systemd-network",pid=1826,fd=18))
+tcp   LISTEN 0      128             0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=843,fd=3))             
+tcp   LISTEN 0      4096      127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=586,fd=14)) 
+tcp   LISTEN 0      128                [::]:22           [::]:*    users:(("sshd",pid=843,fd=4))             
+
+=== Pacotes grandes/desnecessários candidatos ===
+libopeniscsiusr
+libunistring2:amd64
+lynis
+telnet
+
+=== snap list ===
+Name    Version         Rev    Tracking       Publisher    Notes
+core22  20260909        2987   latest/stable  canonical**  base
+lxd     5.0.10-24fe763  40911  5.0/stable/…   canonical**  -
+snapd   2.77.1          28254  latest/stable  canonical**  snapd
+
+=== Contagem pacotes ===
+594
+
+========== Remoção pacote: telnet (cliente legado/inseguro) ==========
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be REMOVED:
+  telnet
+0 upgraded, 0 newly installed, 1 to remove and 112 not upgraded.
+After this operation, 158 kB disk space will be freed.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 64617 files and directories currently installed.)
+Removing telnet (0.17-44build1) ...
+Processing triggers for menu (2.1.47ubuntu4) ...
+Processing triggers for man-db (2.10.2-1) ...
+Desired=Unknown/Install/Remove/Purge/Hold
+| Status=Not/Inst/Conf-files/Unpacked/halF-conf/Half-inst/trig-aWait/Trig-pend
+|/ Err?=(none)/Reinst-required (Status,Err: uppercase=bad)
+||/ Name           Version       Architecture Description
++++-==============-=============-============-=================================
+rc  telnet         0.17-44build1 amd64        basic telnet client
+
+========== ETAPA 2 - Hardening SSH ==========
+Adding user `adminsec' ...
+Adding new group `adminsec' (1002) ...
+Adding new user `adminsec' (1002) with group `adminsec' ...
+Creating home directory `/home/adminsec' ...
+Copying files from `/etc/skel' ...
+adminsec ALL=(ALL) NOPASSWD:ALL
+Generating public/private ed25519 key pair.
+Your identification has been saved in /vagrant/keys/adminsec_ed25519
+Your public key has been saved in /vagrant/keys/adminsec_ed25519.pub
+The key fingerprint is:
+SHA256:H/1ahUshYIIf+Xq+VIUGrX+5zRFv6KWQV87TjuFGSM8 adminsec@servidor-hardening
+The key's randomart image is:
++--[ED25519 256]--+
+|       ...+.     |
+|      . oo o..   |
+|       . o .+ o  |
+|        . oo.o +.|
+|        S..oo=o*=|
+|        ...o=oE=B|
+|         oo  B+@o|
+|         ..  oB +|
+|          ....   |
++----[SHA256]-----+
+Warning: Permanently added 'localhost' (ED25519) to the list of known hosts.
+SSH_KEY_OK
+AllowUsers adminsec vagrant
+PermitRootLogin no
+MaxAuthTries 3
+PasswordAuthentication no
+# PasswordAuthentication.  Depending on your PAM configuration,
+# the setting of "PermitRootLogin without-password".
+# PAM authentication, then enable this but set PasswordAuthentication
+AllowUsers adminsec vagrant
+Warning: Permanently added 'localhost' (ED25519) to the list of known hosts.
+root@localhost: Permission denied (publickey).
